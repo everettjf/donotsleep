@@ -21,6 +21,10 @@ curl -fsSL https://raw.githubusercontent.com/everettjf/donotsleep/main/scripts/i
 
 ```bash
 brew update && brew tap everettjf/tap && brew install donotsleep
+
+or 
+
+brew update && brew install everettjf/tap/donotsleep
 ```
 
 ### crates.io (All platforms)
