@@ -11,40 +11,22 @@ A cross-platform CLI to keep your system awake.
 
 ## Install
 
-### crates.io
-
-```bash
-cargo install donotsleep
-```
-
-### Homebrew
-
-```bash
-brew tap everettjf/tap
-brew install donotsleep
-```
-
-Or:
-
-```bash
-brew install everettjf/tap/donotsleep
-```
-
-### Quick install (GitHub Releases)
+### Quick install (macOS / Linux)
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/everettjf/donotsleep/main/scripts/install.sh | bash
 ```
 
-Environment overrides:
-- `DONOTSLEEP_REPO` (default: `everettjf/donotsleep`)
-- `DONOTSLEEP_BASE_URL` (override full release download base URL)
-- `DONOTSLEEP_INSTALL_DIR` (default: `$HOME/.local/bin`)
-
-### Local install
+### Homebrew (macOS)
 
 ```bash
-cargo install --path .
+brew update && brew tap everettjf/tap && brew install donotsleep
+```
+
+### crates.io (All platforms)
+
+```bash
+cargo install donotsleep
 ```
 
 ### winget (Windows)

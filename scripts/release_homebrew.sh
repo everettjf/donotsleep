@@ -11,6 +11,7 @@ TAP_DIR_DEFAULT="$ROOT_DIR/tmp/homebrew-tap"
 TAP_DIR="${TAP_DIR:-$TAP_DIR_DEFAULT}"
 MAX_WAIT_SECONDS="${RELEASE_WAIT_SECONDS:-900}"
 SLEEP_SECONDS="${RELEASE_POLL_INTERVAL_SECONDS:-10}"
+DRY_RUN="${HOMEBREW_DRY_RUN:-0}"
 
 require_cmd() {
   if ! command -v "$1" >/dev/null 2>&1; then
@@ -51,6 +52,13 @@ assets=(
 
 release_url="https://github.com/$REPO/releases/download/$TAG"
 
+echo "Preparing Homebrew release:"
+echo "  source repo : $REPO"
+echo "  release tag : $TAG"
+echo "  tap repo    : $TAP_REPO"
+echo "  formula path: $FORMULA_PATH"
+echo "  dry run     : $DRY_RUN"
+
 echo "Waiting for release assets on $REPO $TAG ..."
 start_ts="$(date +%s)"
 while true; do
@@ -73,6 +81,14 @@ while true; do
   elapsed="$((now_ts - start_ts))"
   if (( elapsed >= MAX_WAIT_SECONDS )); then
     echo "Timed out waiting for release assets after ${MAX_WAIT_SECONDS}s" >&2
+    if [[ -n "$names" ]]; then
+      echo "Currently visible release assets:" >&2
+      while IFS= read -r name; do
+        [[ -n "$name" ]] && echo "  - $name" >&2
+      done <<<"$names"
+    else
+      echo "No release assets were visible yet." >&2
+    fi
     exit 1
   fi
 
@@ -139,9 +155,27 @@ FORMULA
 
 cd "$TAP_DIR"
 
-if git diff --quiet -- "$FORMULA_PATH"; then
+if [[ -z "$(git status --porcelain -- "$FORMULA_PATH")" ]]; then
   echo "No Homebrew formula change detected."
   exit 0
+fi
+
+if [[ "$DRY_RUN" == "1" ]]; then
+  echo "Dry-run mode enabled. Showing formula diff only:"
+  git --no-pager diff -- "$FORMULA_PATH"
+  if [[ -n "$(git ls-files --others --exclude-standard -- "$FORMULA_PATH")" ]]; then
+    echo "Formula is a new file. Preview:"
+    sed -n '1,220p' "$FORMULA_PATH"
+  fi
+  echo "Skip commit/push because HOMEBREW_DRY_RUN=1"
+  exit 0
+fi
+
+if [[ -z "$(git config user.name || true)" ]]; then
+  git config user.name "github-actions[bot]"
+fi
+if [[ -z "$(git config user.email || true)" ]]; then
+  git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 fi
 
 git add "$FORMULA_PATH"
