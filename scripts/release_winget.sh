@@ -74,13 +74,14 @@ git checkout -b "$branch"
 publisher="${PACKAGE_IDENTIFIER%%.*}"
 package_name="${PACKAGE_IDENTIFIER#*.}"
 first_letter="${publisher:0:1}"
-manifest_dir="manifests/${first_letter,,}/${publisher}/${package_name}/$VERSION_FROM_TAG"
+first_letter_lower="$(echo "$first_letter" | tr '[:upper:]' '[:lower:]')"
+manifest_dir="manifests/${first_letter_lower}/${publisher}/${package_name}/$VERSION_FROM_TAG"
 mkdir -p "$manifest_dir"
 
 release_date="$(date +%Y-%m-%d)"
 
 cat > "$manifest_dir/$PACKAGE_IDENTIFIER.yaml" <<YAML
-# yaml-language-server: $schema=https://aka.ms/winget-manifest.version.$MANIFEST_VERSION.schema.json
+# yaml-language-server: \$schema=https://aka.ms/winget-manifest.version.$MANIFEST_VERSION.schema.json
 PackageIdentifier: $PACKAGE_IDENTIFIER
 PackageVersion: $VERSION_FROM_TAG
 DefaultLocale: en-US
@@ -89,7 +90,7 @@ ManifestVersion: $MANIFEST_VERSION
 YAML
 
 cat > "$manifest_dir/$PACKAGE_IDENTIFIER.installer.yaml" <<YAML
-# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.$MANIFEST_VERSION.schema.json
+# yaml-language-server: \$schema=https://aka.ms/winget-manifest.installer.$MANIFEST_VERSION.schema.json
 PackageIdentifier: $PACKAGE_IDENTIFIER
 PackageVersion: $VERSION_FROM_TAG
 Installers:
@@ -106,7 +107,7 @@ ManifestVersion: $MANIFEST_VERSION
 YAML
 
 cat > "$manifest_dir/$PACKAGE_IDENTIFIER.locale.en-US.yaml" <<YAML
-# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.$MANIFEST_VERSION.schema.json
+# yaml-language-server: \$schema=https://aka.ms/winget-manifest.defaultLocale.$MANIFEST_VERSION.schema.json
 PackageIdentifier: $PACKAGE_IDENTIFIER
 PackageVersion: $VERSION_FROM_TAG
 PackageLocale: en-US
