@@ -1,10 +1,18 @@
 [package]
 name = "donotsleep"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
+description = "Cross-platform CLI to keep your system awake"
+license = "MIT"
+repository = "https://github.com/everettjf/donotsleep"
+homepage = "https://github.com/everettjf/donotsleep"
+readme = "README.md"
+keywords = ["cli", "sleep", "caffeinate", "utility", "cross-platform"]
+categories = ["command-line-utilities"]
 
 [dependencies]
 ctrlc = "3.4"
+chrono = "0.4"
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.59", features = ["Win32_System_Power"] }

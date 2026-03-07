@@ -10,6 +10,7 @@ use std::time::Duration;
 #[cfg(windows)]
 use std::time::Instant;
 
+use chrono::Local;
 #[cfg(windows)]
 use windows_sys::Win32::System::Power::{
     ES_CONTINUOUS, ES_DISPLAY_REQUIRED, ES_SYSTEM_REQUIRED, SetThreadExecutionState,
@@ -30,24 +31,32 @@ fn run() -> Result<(), String> {
     }
 
     let duration = parse_duration(&args)?;
+    log_start(duration);
+    let exit_reason = run_platform(duration)?;
 
-    #[cfg(target_os = "macos")]
-    {
-        run_macos(duration)
-    }
-    #[cfg(target_os = "linux")]
-    {
-        run_linux(duration)
-    }
-    #[cfg(windows)]
-    {
-        run_windows(duration)
-    }
-    #[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
-    {
-        let _ = duration;
-        Err("Unsupported platform. Supported: macOS, Linux, Windows.".to_string())
-    }
+    log_end(duration, exit_reason);
+    Ok(())
+}
+
+#[cfg(target_os = "macos")]
+fn run_platform(duration: Option<Duration>) -> Result<ExitReason, String> {
+    run_macos(duration)
+}
+
+#[cfg(target_os = "linux")]
+fn run_platform(duration: Option<Duration>) -> Result<ExitReason, String> {
+    run_linux(duration)
+}
+
+#[cfg(windows)]
+fn run_platform(duration: Option<Duration>) -> Result<ExitReason, String> {
+    run_windows(duration)
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
+fn run_platform(duration: Option<Duration>) -> Result<ExitReason, String> {
+    let _ = duration;
+    Err("Unsupported platform. Supported: macOS, Linux, Windows.".to_string())
 }
 
 fn parse_duration(args: &[String]) -> Result<Option<Duration>, String> {
@@ -133,7 +142,7 @@ fn parse_unit_to_seconds(raw_unit: &str) -> Result<u64, String> {
 }
 
 #[cfg(target_os = "macos")]
-fn run_macos(duration: Option<Duration>) -> Result<(), String> {
+fn run_macos(duration: Option<Duration>) -> Result<ExitReason, String> {
     let mut cmd = Command::new("caffeinate");
     cmd.arg("-dimsu");
     if let Some(duration) = duration {
@@ -143,7 +152,7 @@ fn run_macos(duration: Option<Duration>) -> Result<(), String> {
 }
 
 #[cfg(target_os = "linux")]
-fn run_linux(duration: Option<Duration>) -> Result<(), String> {
+fn run_linux(duration: Option<Duration>) -> Result<ExitReason, String> {
     let mut cmd = Command::new("systemd-inhibit");
     cmd.arg("--what=idle:sleep:handle-lid-switch")
         .arg("--why=donotsleep: prevent system sleep");
@@ -161,25 +170,27 @@ fn run_linux(duration: Option<Duration>) -> Result<(), String> {
 }
 
 #[cfg(any(target_os = "linux", target_os = "macos"))]
-fn run_command(mut cmd: Command) -> Result<(), String> {
+fn run_command(mut cmd: Command) -> Result<ExitReason, String> {
     let program = cmd.get_program().to_string_lossy().to_string();
     let status = cmd
         .status()
         .map_err(|e| format!("failed to start '{program}': {e}"))?;
-    check_status(status)
+    interpret_status(status)
 }
 
 #[cfg(any(target_os = "linux", target_os = "macos"))]
-fn check_status(status: ExitStatus) -> Result<(), String> {
+fn interpret_status(status: ExitStatus) -> Result<ExitReason, String> {
     if status.success() {
-        Ok(())
+        Ok(ExitReason::Completed)
+    } else if status.code() == Some(130) {
+        Ok(ExitReason::Interrupted)
     } else {
         Err(format!("underlying command exited with status {status}"))
     }
 }
 
 #[cfg(windows)]
-fn run_windows(duration: Option<Duration>) -> Result<(), String> {
+fn run_windows(duration: Option<Duration>) -> Result<ExitReason, String> {
     let flags = ES_CONTINUOUS | ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED;
     set_execution_state(flags)?;
 
@@ -189,9 +200,10 @@ fn run_windows(duration: Option<Duration>) -> Result<(), String> {
     set_execution_state(ES_CONTINUOUS)?;
 
     if interrupted {
-        eprintln!("Stopped by user.");
+        Ok(ExitReason::Interrupted)
+    } else {
+        Ok(ExitReason::Completed)
     }
-    Ok(())
 }
 
 #[cfg(windows)]
@@ -247,6 +259,74 @@ Behavior:
     );
 }
 
+fn now_string() -> String {
+    Local::now().format("%Y-%m-%d %H:%M:%S %z").to_string()
+}
+
+fn format_duration_human(duration: Duration) -> String {
+    let mut seconds = duration.as_secs();
+    let days = seconds / 86_400;
+    seconds %= 86_400;
+    let hours = seconds / 3_600;
+    seconds %= 3_600;
+    let minutes = seconds / 60;
+    let secs = seconds % 60;
+
+    let mut parts: Vec<String> = Vec::new();
+    if days > 0 {
+        parts.push(format!("{days}d"));
+    }
+    if hours > 0 {
+        parts.push(format!("{hours}h"));
+    }
+    if minutes > 0 {
+        parts.push(format!("{minutes}m"));
+    }
+    if secs > 0 || parts.is_empty() {
+        parts.push(format!("{secs}s"));
+    }
+    parts.join(" ")
+}
+
+fn log_start(duration: Option<Duration>) {
+    let now = now_string();
+    match duration {
+        Some(duration) => {
+            println!(
+                "[{now}] donotsleep started. Keep awake for {}.",
+                format_duration_human(duration)
+            );
+        }
+        None => {
+            println!("[{now}] donotsleep started. Keep awake until Ctrl+C.");
+        }
+    }
+}
+
+fn log_end(duration: Option<Duration>, reason: ExitReason) {
+    let now = now_string();
+    match (duration, reason) {
+        (Some(duration), ExitReason::Completed) => {
+            println!(
+                "[{now}] donotsleep finished. Time reached ({}).",
+                format_duration_human(duration)
+            );
+        }
+        (Some(duration), ExitReason::Interrupted) => {
+            println!(
+                "[{now}] donotsleep stopped early by user (planned {}).",
+                format_duration_human(duration)
+            );
+        }
+        (None, ExitReason::Interrupted) => {
+            println!("[{now}] donotsleep stopped by user.");
+        }
+        (None, ExitReason::Completed) => {
+            println!("[{now}] donotsleep finished.");
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -283,4 +363,14 @@ mod tests {
         let got = parse_duration(&args).unwrap().unwrap();
         assert_eq!(got.as_secs(), 1);
     }
+
+    #[test]
+    fn format_duration_human_short() {
+        assert_eq!(format_duration_human(Duration::from_secs(3661)), "1h 1m 1s");
+    }
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ExitReason {
+    Completed,
+    Interrupted,
 }
