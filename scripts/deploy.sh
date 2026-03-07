@@ -87,6 +87,7 @@ if ! gh auth status >/dev/null 2>&1; then
   exit 1
 fi
 
+
 if [[ -n "$(git status --porcelain)" ]]; then
   echo "Git worktree is dirty. Commit or stash changes before deploy."
   exit 1
@@ -123,9 +124,12 @@ if [[ -z "$TAG_ARG" && "$AUTO_PATCH" == "1" ]]; then
     write_version "$NEW_VERSION"
     VERSION="$NEW_VERSION"
 
-    git add Cargo.toml
+    # Keep lockfile aligned so cargo publish won't fail on dirty worktree.
+    cargo generate-lockfile >/dev/null
+
+    git add Cargo.toml Cargo.lock
     git commit -m "chore: bump version to $VERSION"
-    echo "Auto patch bumped version to $VERSION and committed."
+    echo "Auto patch bumped version to $VERSION (Cargo.toml + Cargo.lock) and committed."
   else
     echo "Auto patch expects X.Y.Z version, got: $VERSION"
     echo "Pass an explicit tag or run with --no-auto-patch"
@@ -184,6 +188,12 @@ fi
 
 echo "Running tests..."
 cargo test
+
+if [[ -n "$(git status --porcelain)" ]]; then
+  echo "Git worktree became dirty after checks."
+  echo "Please commit/stash changes (usually Cargo.lock) and re-run deploy."
+  exit 1
+fi
 
 if (( DO_GITHUB == 1 )); then
   if git rev-parse "$TAG" >/dev/null 2>&1; then
