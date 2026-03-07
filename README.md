@@ -1,9 +1,9 @@
-# donotsleep
+# DoNotSleep
 
 [![Release](https://img.shields.io/github/v/release/everettjf/donotsleep?display_name=tag)](https://github.com/everettjf/donotsleep/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
 
-A cross-platform CLI to keep your system awake.
+**A cross-platform CLI to keep your system awake.**
 
 - macOS: wraps `caffeinate -dimsu`
 - Linux: wraps `systemd-inhibit`
@@ -151,12 +151,12 @@ This repo includes an automated release pipeline:
 Release process:
 
 ```bash
-# 1) update version in Cargo.toml
-# 2) run deploy
+# 1) run deploy (default auto patch bump: X.Y.Z -> X.Y.(Z+1))
 ./scripts/deploy.sh
 ```
 
 By default, `deploy.sh` will:
+- auto patch bump `Cargo.toml` version and commit (`chore: bump version to X.Y.Z`) when no explicit `tag` is provided
 - create and push release tag
 - publish crates.io
 - wait for GitHub Release assets and update Homebrew formula in `everettjf/homebrew-tap`
@@ -165,12 +165,15 @@ By default, `deploy.sh` will:
 ### deploy.sh Parameters
 
 ```bash
-./scripts/deploy.sh [tag] [--only <channel>] [--channels <a,b,c>]
+./scripts/deploy.sh [tag] [--only <channel>] [--channels <a,b,c>] [--no-auto-patch]
 ```
 
 - `tag`:
-  - optional, default is `v<version-from-Cargo.toml>`
+  - optional; when provided, auto patch is skipped and the tag is used directly
   - example: `./scripts/deploy.sh v0.2.0`
+- `--no-auto-patch`:
+  - disable default auto patch bump before deploy
+  - useful when you already updated version manually
 - `--only <channel>`:
   - run one channel only
   - channels: `github`, `crates`, `homebrew`, `winget`
@@ -183,11 +186,14 @@ By default, `deploy.sh` will:
 ### deploy.sh Examples
 
 ```bash
-# default: all channels
+# default: auto patch + all channels
 ./scripts/deploy.sh
 
 # only crates.io
 ./scripts/deploy.sh --only crates
+
+# keep current version (no auto patch)
+./scripts/deploy.sh --no-auto-patch
 
 # only GitHub Release + Homebrew
 ./scripts/deploy.sh --channels github,homebrew
@@ -198,6 +204,7 @@ By default, `deploy.sh` will:
 
 Environment overrides:
 - `DEPLOY_CHANNELS=homebrew ./scripts/deploy.sh`
+- `DEPLOY_AUTO_PATCH=0 ./scripts/deploy.sh`
 - `DONOTSLEEP_REPO=<owner/repo> ./scripts/deploy.sh`
 - `HOMEBREW_TAP_REPO=<owner/repo> ./scripts/deploy.sh`
 - `WINGET_PACKAGE_IDENTIFIER=<publisher.package> ./scripts/deploy.sh --only winget`

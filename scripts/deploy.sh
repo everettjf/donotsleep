@@ -10,7 +10,7 @@ CHANNELS="${DEPLOY_CHANNELS:-all}"
 usage() {
   cat <<USAGE
 Usage:
-  ./scripts/deploy.sh [tag] [--only <channel>] [--channels <list>]
+  ./scripts/deploy.sh [tag] [--only <channel>] [--channels <list>] [--no-auto-patch]
 
 Channels:
   github, crates, homebrew, winget, all
@@ -20,10 +20,12 @@ Examples:
   ./scripts/deploy.sh v0.2.0
   ./scripts/deploy.sh --only crates
   ./scripts/deploy.sh --channels github,homebrew
+  ./scripts/deploy.sh --no-auto-patch
 USAGE
 }
 
 TAG_ARG=""
+AUTO_PATCH="${DEPLOY_AUTO_PATCH:-1}"
 while [[ $# -gt 0 ]]; do
   case "$1" in
     -h|--help)
@@ -39,6 +41,14 @@ while [[ $# -gt 0 ]]; do
       [[ $# -ge 2 ]] || { echo "Missing value for --channels" >&2; exit 1; }
       CHANNELS="$2"
       shift 2
+      ;;
+    --auto-patch)
+      AUTO_PATCH=1
+      shift
+      ;;
+    --no-auto-patch)
+      AUTO_PATCH=0
+      shift
       ;;
     -*)
       echo "Unknown option: $1" >&2
@@ -77,10 +87,50 @@ if ! gh auth status >/dev/null 2>&1; then
   exit 1
 fi
 
-VERSION="$(sed -n 's/^version = "\([^"]*\)"/\1/p' Cargo.toml | head -n 1)"
+if [[ -n "$(git status --porcelain)" ]]; then
+  echo "Git worktree is dirty. Commit or stash changes before deploy."
+  exit 1
+fi
+
+read_version() {
+  sed -n 's/^version = "\([^"]*\)"/\1/p' Cargo.toml | head -n 1
+}
+
+write_version() {
+  local new_version="$1"
+  awk -v new_version="$new_version" '
+    BEGIN { done=0 }
+    /^version = "/ && done==0 {
+      print "version = \"" new_version "\""
+      done=1
+      next
+    }
+    { print }
+  ' Cargo.toml > Cargo.toml.tmp
+  mv Cargo.toml.tmp Cargo.toml
+}
+
+VERSION="$(read_version)"
 if [[ -z "$VERSION" ]]; then
   echo "Failed to read version from Cargo.toml"
   exit 1
+fi
+
+if [[ -z "$TAG_ARG" && "$AUTO_PATCH" == "1" ]]; then
+  if [[ "$VERSION" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+    new_patch=$((BASH_REMATCH[3] + 1))
+    NEW_VERSION="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.$new_patch"
+    write_version "$NEW_VERSION"
+    VERSION="$NEW_VERSION"
+
+    git add Cargo.toml
+    git commit -m "chore: bump version to $VERSION"
+    echo "Auto patch bumped version to $VERSION and committed."
+  else
+    echo "Auto patch expects X.Y.Z version, got: $VERSION"
+    echo "Pass an explicit tag or run with --no-auto-patch"
+    exit 1
+  fi
 fi
 
 TAG="${TAG_ARG:-v$VERSION}"
@@ -130,11 +180,6 @@ if (( DO_GITHUB == 1 || DO_CRATES == 1 )); then
     echo "Update Cargo.toml version or pass the matching tag"
     exit 1
   fi
-fi
-
-if [[ -n "$(git status --porcelain)" ]]; then
-  echo "Git worktree is dirty. Commit or stash changes before deploy."
-  exit 1
 fi
 
 echo "Running tests..."
