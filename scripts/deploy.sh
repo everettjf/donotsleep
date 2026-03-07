@@ -8,7 +8,13 @@ REPO="${DONOTSLEEP_REPO:-everettjf/donotsleep}"
 CHANNELS="${DEPLOY_CHANNELS:-all}"
 
 usage() {
+  local help_version
+  help_version="$(sed -n 's/^version = "\([^"]*\)"/\1/p' Cargo.toml | head -n 1)"
+  help_version="${help_version:-unknown}"
+
   cat <<USAGE
+Version: $help_version
+
 Usage:
   ./scripts/deploy.sh [tag] [--only <channel>] [--channels <list>] [--no-auto-patch]
 

@@ -16,6 +16,8 @@ use windows_sys::Win32::System::Power::{
     ES_CONTINUOUS, ES_DISPLAY_REQUIRED, ES_SYSTEM_REQUIRED, SetThreadExecutionState,
 };
 
+const VERSION: &str = env!("CARGO_PKG_VERSION");
+
 fn main() {
     if let Err(message) = run() {
         eprintln!("Error: {message}");
@@ -243,7 +245,7 @@ fn wait_with_ctrl_c(duration: Option<Duration>) -> Result<bool, String> {
 
 fn print_help() {
     println!(
-        "donotsleep - prevent system sleep on macOS, Linux, and Windows
+        "DoNotSleep v{VERSION} - prevent system sleep on macOS, Linux, and Windows
 
 Usage:
   donotsleep
@@ -259,6 +261,7 @@ Behavior:
 
 GitHub:
   https://github.com/everettjf/donotsleep
+
 Author:
   everettjf"
     );
