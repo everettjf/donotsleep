@@ -9,34 +9,6 @@ A cross-platform CLI to keep your system awake.
 - Linux: wraps `systemd-inhibit`
 - Windows: uses Win32 `SetThreadExecutionState`
 
-## Features
-
-- Default mode: keep awake forever until `Ctrl+C`
-- Flexible duration parsing:
-  - `donotsleep 3 hours`
-  - `donotsleep 1 hour`
-  - `donotsleep 30 miniutes`
-  - `donotsleep 2h`
-  - `donotsleep 45m`
-  - `donotsleep 1s`
-
-Supported units:
-- `second`, `seconds`, `sec`, `s`
-- `minute`, `minutes`, `min`, `m`
-- `hour`, `hours`, `hr`, `h`
-- `day`, `days`, `d`
-
-Also accepts the typo `miniutes`.
-
-- Startup and exit logs with local timestamp:
-  - prints when the task starts
-  - prints planned duration
-  - prints completion log when time is reached
-- Cross-platform behavior:
-  - macOS: `caffeinate -dimsu`
-  - Linux: `systemd-inhibit`
-  - Windows: Win32 `SetThreadExecutionState`
-
 ## Install
 
 ### crates.io
@@ -142,6 +114,34 @@ donotsleep 30 miniutes
 [2026-03-06 16:17:39 -0800] donotsleep started. Keep awake for 1s.
 [2026-03-06 16:17:41 -0800] donotsleep finished. Time reached (1s).
 ```
+
+## Features
+
+- Default mode: keep awake forever until `Ctrl+C`
+- Flexible duration parsing:
+  - `donotsleep 3 hours`
+  - `donotsleep 1 hour`
+  - `donotsleep 30 miniutes`
+  - `donotsleep 2h`
+  - `donotsleep 45m`
+  - `donotsleep 1s`
+
+Supported units:
+- `second`, `seconds`, `sec`, `s`
+- `minute`, `minutes`, `min`, `m`
+- `hour`, `hours`, `hr`, `h`
+- `day`, `days`, `d`
+
+Also accepts the typo `miniutes`.
+
+- Startup and exit logs with local timestamp:
+  - prints when the task starts
+  - prints planned duration
+  - prints completion log when time is reached
+- Cross-platform behavior:
+  - macOS: `caffeinate -dimsu`
+  - Linux: `systemd-inhibit`
+  - Windows: Win32 `SetThreadExecutionState`
 
 ## Build
 
