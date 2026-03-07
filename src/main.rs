@@ -255,7 +255,12 @@ Usage:
 
 Behavior:
   - No args: keep system awake until Ctrl+C
-  - With duration: keep awake for that period"
+  - With duration: keep awake for that period
+
+GitHub:
+  https://github.com/everettjf/donotsleep
+Author:
+  everettjf"
     );
 }
 
